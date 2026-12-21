@@ -34,11 +34,11 @@ svg{width:100%;height:auto;background:#fff;border:1px solid #ddd;touch-action:no
 .win{stroke:#3d9be0;stroke-width:11;pointer-events:none}.winc{stroke:#fff;stroke-width:3;pointer-events:none}
 .slide{stroke:#3d9be0;stroke-width:11;stroke-dasharray:40 6;pointer-events:none}
 .zone{fill:#ff9800;fill-opacity:.07;pointer-events:none}
-.pc{cursor:move}.pc .bg{fill:#fff}.pc .tint{fill:#43a047;fill-opacity:.2;stroke:#2e7d32;stroke-width:4}
-.pc.bad .tint{fill:#e53935;fill-opacity:.3;stroke:#c62828}.pc.rug .tint{fill:#7b5bb5;fill-opacity:.18;stroke:#7b5bb5}
+.pc{cursor:move}.pc .bg{fill:#fff}.pc .tint{fill:#43a047;fill-opacity:.1;stroke:#2e7d32;stroke-width:4}
+.pc.bad .tint{fill:#e53935;fill-opacity:.22;stroke:#c62828}.pc.rug .tint{fill:#7b5bb5;fill-opacity:.18;stroke:#7b5bb5}
 .pc.rug .bg{fill-opacity:.4}.pc.typ .tint{stroke-dasharray:10 6}.pc.sel .tint{stroke-width:8}
 .pc text{fill:#111;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
-.pc image{pointer-events:none}
+.ic{fill:none;stroke:#27445c;stroke-width:2.2;pointer-events:none;stroke-linejoin:round}.icf{fill:#fff;stroke:#27445c;stroke-width:2.2;pointer-events:none}.ict{fill:#27445c;stroke:none;pointer-events:none;font-weight:600}
 h3{margin:14px 0 6px;font-size:14px}.right label{display:block;font-size:12px;color:#555;margin-top:6px}
 .right input,.right select{width:100%;padding:5px;border:1px solid #bbb;border-radius:6px}
 .row{display:flex;gap:6px}.row>*{flex:1;min-width:0}
@@ -66,7 +66,7 @@ h3{margin:14px 0 6px;font-size:14px}.right label{display:block;font-size:12px;co
     <div id="list"></div>
   </div>
   <div id="stage"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
-    <div class="note"><b>Cómo leerlo.</b> Verde: el mueble cabe en la pieza, no choca con otro y no tapa una puerta. Rojo: cruza un muro, queda fuera del plano, se topa con otro mueble o invade el paso de una puerta (zona naranja). Las alfombras (lila) pueden ir debajo de otros muebles. Borde punteado: la medida es la típica de ese tipo de mueble, no la del producto; corrígela con la de la ficha. Azul: ventanas y ventanales; un mueble frente a una ventana no se marca. Este plano es genérico (140 m² interiores + 20 m² de terraza), no el de un departamento real: con "Editar plano" se cambian piezas, puertas y ventanas. La cuadrícula es de 1 metro.</div>
+    <div class="note"><b>Cómo leerlo.</b> Verde: el mueble cabe en la pieza, no choca con otro y no tapa una puerta. Rojo: cruza un muro, queda fuera del plano, se topa con otro mueble o invade el paso de una puerta (zona naranja). Las alfombras (lila) pueden ir debajo de otros muebles. Los muebles se dibujan con el símbolo de plano de su tipo; la foto queda en el listado. Borde punteado: la medida es la típica de ese tipo de mueble, no la del producto; corrígela con la de la ficha. Azul: ventanas y ventanales; un mueble frente a una ventana o a un ventanal no se marca. Este plano es genérico (140 m² interiores + 20 m² de terraza), no el de un departamento real: con "Editar plano" se cambian piezas, puertas y ventanas. La cuadrícula es de 1 metro.</div>
   </div>
   <div class="side right">
     <div id="selBox"></div>
@@ -92,6 +92,7 @@ function save(){S.setPlan(rooms,pieces);planTs=S.plan().ts}
 function takePlan(){const pl=S.plan();
   if(pl&&pl.r){rooms=clone(pl.r);pieces=clone(pl.p||[])}else{rooms=clone(BASE_ROOMS);pieces=[]}
   rooms.forEach(r=>{if(!r.o)r.o=[]});planTs=pl?pl.ts:0;
+  if(pieces.some(p=>!p.k)){const byU={},byN={};fullCatalog().forEach(c=>{if(c.u)byU[c.u]=c.k;byN[c.n]=c.k});pieces.forEach(p=>{if(!p.k)p.k=byU[p.u]||byN[p.n]||(p.rug?'Alfombra':'')})}
   if(selPiece>=pieces.length)selPiece=-1;if(selRoom>=rooms.length)selRoom=-1}
 function load(){
   picks=S.picks();
@@ -106,12 +107,12 @@ function opGeo(r,o){
   const horiz=(o.s==='N'||o.s==='S'), inD=(o.t==='d'?o.w:60), outD=60;
   let x1,y1,x2,y2,z=null;
   if(horiz){const y=o.s==='N'?r.y:r.y+r.h;x1=r.x+o.o;x2=x1+o.w;y1=y2=y;
-    if(o.t!=='w')z=o.s==='N'?{x:x1,y:y-outD,w:o.w,h:outD+inD}:{x:x1,y:y-inD,w:o.w,h:outD+inD};}
+    if(o.t==='d'||o.t==='o')z=o.s==='N'?{x:x1,y:y-outD,w:o.w,h:outD+inD}:{x:x1,y:y-inD,w:o.w,h:outD+inD};}
   else{const x=o.s==='W'?r.x:r.x+r.w;y1=r.y+o.o;y2=y1+o.w;x1=x2=x;
-    if(o.t!=='w')z=o.s==='W'?{x:x-outD,y:y1,w:outD+inD,h:o.w}:{x:x-inD,y:y1,w:outD+inD,h:o.w};}
+    if(o.t==='d'||o.t==='o')z=o.s==='W'?{x:x-outD,y:y1,w:outD+inD,h:o.w}:{x:x-inD,y:y1,w:outD+inD,h:o.w};}
   return {x1,y1,x2,y2,z,horiz};
 }
-function allZones(){const out=[];rooms.forEach(r=>(r.o||[]).forEach(o=>{const g=opGeo(r,o);if(g.z)out.push({z:g.z,what:(o.t==='v'?'el ventanal de ':'una puerta de ')+r.n})}));return out}
+function allZones(){const out=[];rooms.forEach(r=>(r.o||[]).forEach(o=>{const g=opGeo(r,o);if(g.z)out.push({z:g.z,what:'una puerta de '+r.n})}));return out}
 function check(i,zones){
   const p=pieces[i],w=pw(p),h=ph(p),E=0.5,out=[];
   const ri=roomAt(p.x+w/2,p.y+h/2);
@@ -145,6 +146,39 @@ function drawOpening(r,o){
       el('path',{d:'M'+g.x1+' '+g.y2+' A'+o.w+' '+o.w+' 0 0 '+(dir>0?0:1)+' '+lx+' '+ly,class:'arc'},svgEl);}
   }
 }
+// símbolo de plano de arquitectura según el tipo de mueble, dibujado en un rectángulo W x D (cm)
+function drawIcon(g,k,W,D){
+  const R=(x,y,w,h,c,rx)=>el('rect',{x:x,y:y,width:Math.max(0,w),height:Math.max(0,h),rx:rx||0,class:c||'ic'},g);
+  const L=(x1,y1,x2,y2)=>el('line',{x1:x1,y1:y1,x2:x2,y2:y2,class:'ic'},g);
+  const C=(cx,cy,rx,ry,c)=>el('ellipse',{cx:cx,cy:cy,rx:Math.max(0,rx),ry:Math.max(0,ry===undefined?rx:ry),class:c||'ic'},g);
+  const T=(t)=>{const fs=Math.min(W,D)*0.28;const e=el('text',{x:W/2,y:D/2+fs*0.35,'font-size':fs,'text-anchor':'middle',class:'ict'},g);e.textContent=t;e.style.stroke='none'};
+  const m=Math.min(W,D);
+  if(/^Cama \/|^Cama niña/.test(k)){ // cama: almohadas arriba, ropa de cama doblada
+    R(2,2,W-4,D-4,'icf',6);const n=W>=140?2:1,pw=(W-16-(n-1)*8)/n,pd=Math.min(D*0.18,45);
+    for(let i=0;i<n;i++)R(8+i*(pw+8),8,pw,pd,'ic',8);
+    const y=pd+18;L(2,y,W-2,y);el('path',{d:'M'+(W-2)+' '+y+' L'+(W*0.62)+' '+(y+D*0.2)+' L'+(W-2)+' '+(y+D*0.2),class:'ic'},g);
+  }else if(k==='Cuna'){R(2,2,W-4,D-4,'icf',4);R(8,8,W-16,D-16,'ic',4);R(W*0.25,14,W*0.5,Math.min(22,D*0.15),'ic',6);
+  }else if(k==='Sofá'||k==='Poltrona / sillón'){ // respaldo arriba, brazos y cojines
+    const b=D*0.24,a=Math.min(W*0.12,26);R(2,2,W-4,D-4,'icf',10);R(2,2,W-4,b,'ic',8);R(2,b,a,D-b-2,'ic',6);R(W-a-2,b,a,D-b-2,'ic',6);
+    const n=Math.max(1,Math.round((W-2*a)/75)),cw=(W-2*a-4)/n;for(let i=1;i<n;i++)L(a+2+i*cw,b+2,a+2+i*cw,D-4);
+  }else if(k==='Sofá seccional'){const sd=D*0.56,cx=W*0.64,b=sd*0.3;
+    el('path',{d:'M2 2 H'+(W-2)+' V'+(D-2)+' H'+cx+' V'+sd+' H2 Z',class:'icf'},g);L(2,b,W-2,b);L(cx,b,cx,sd);
+    const n=Math.max(1,Math.round(cx/80));for(let i=1;i<n;i++)L(i*cx/n,b,i*cx/n,sd);
+  }else if(k==='Mesa de comedor'||k==='Mesa de terraza'||k==='Mesa de centro'){
+    if(Math.abs(W-D)<8){C(W/2,D/2,W/2-3,D/2-3,'icf');C(W/2,D/2,W/2-12,D/2-12)}else{R(3,3,W-6,D-6,'icf',6);R(12,12,W-24,D-24,'ic',3)}
+  }else if(/^Silla/.test(k)){R(m*0.12,D*0.2,W-m*0.24,D*0.72,'icf',m*0.18);R(m*0.08,D*0.05,W-m*0.16,D*0.16,'ic',m*0.08);
+  }else if(/^Escritorio/.test(k)){R(2,2,W-4,D-4,'icf',3);R(W*0.3,D*0.12,W*0.4,Math.max(4,D*0.1),'ic',2);R(W*0.36,D*0.5,W*0.28,D*0.26,'ic',2);
+  }else if(k==='Velador'){R(2,2,W-4,D-4,'icf',3);C(W/2,D/2,m*0.26);C(W/2,D/2,m*0.08);
+  }else if(k==='Refrigerador'){R(2,2,W-4,D-4,'icf',3);L(2,2,W-2,D-2);L(W-2,2,2,D-2);
+  }else if(k==='Lavadora / secadora'){R(2,2,W-4,D-4,'icf',4);C(W/2,D/2+D*0.05,m*0.32);C(W/2,D/2+D*0.05,m*0.2);L(2,D*0.14,W-2,D*0.14);
+  }else if(k==='Cocina a gas'){R(2,2,W-4,D-4,'icf',3);[[.28,.3],[.72,.3],[.28,.7],[.72,.7]].forEach(q=>{C(W*q[0],D*q[1],m*0.14);C(W*q[0],D*q[1],m*0.05)});
+  }else if(k==='Lavavajillas'){R(2,2,W-4,D-4,'icf',3);L(2,D*0.16,W-2,D*0.16);T('LV');
+  }else if(k==='Alfombra'){R(2,2,W-4,D-4,'ic',2);el('rect',{x:14,y:14,width:Math.max(0,W-28),height:Math.max(0,D-28),class:'ic','stroke-dasharray':'10 7'},g);
+  }else if(k==='Mudador'){R(2,2,W-4,D-4,'icf',3);R(W*0.12,D*0.15,W*0.76,D*0.7,'ic',m*0.2);
+  }else if(k==='Cama de perro'){C(W/2,D/2,W/2-3,D/2-3,'icf');C(W/2,D/2,W/2-14,D/2-14);
+  }else{ // cómoda, librero, rack, muebles en general: cuerpo con divisiones y frente marcado
+    R(2,2,W-4,D-4,'icf',2);const n=Math.max(1,Math.round(W/55));for(let i=1;i<n;i++)L(i*W/n,2,i*W/n,D-2);L(2,D-Math.min(8,D*0.2),W-2,D-Math.min(8,D*0.2));}
+}
 function render(){
   const vb=bounds();svgEl.setAttribute('viewBox',vb.join(' '));svgEl.innerHTML='';
   for(let x=Math.ceil(vb[0]/100)*100;x<vb[0]+vb[2];x+=100)el('line',{x1:x,y1:vb[1],x2:x,y2:vb[1]+vb[3],class:'grid'},svgEl);
@@ -161,8 +195,8 @@ function render(){
   const results=pieces.map((p,i)=>check(i,zones));
   order.forEach(i=>{const p=pieces[i],w=pw(p),h=ph(p),bad=results[i].probs.length>0;
     const g=el('g',{'data-piece':i,class:'pc'+(bad?' bad':'')+(p.rug?' rug':'')+(p.src!==1&&!p.edited?' typ':'')+(i===selPiece?' sel':'')},svgEl);
-    el('rect',{x:p.x,y:p.y,width:w,height:h,rx:4,class:'bg'},g);
-    if(p.m){const im=el('image',{x:p.x+3,y:p.y+3,width:Math.max(1,w-6),height:Math.max(1,h-6),preserveAspectRatio:'xMidYMid meet',opacity:p.rug?.5:.9},g);im.setAttribute('href',p.m);}
+    
+    const ig=el('g',{transform:p.rot?'translate('+(p.x+p.d)+' '+p.y+') rotate(90)':'translate('+p.x+' '+p.y+')'},g);drawIcon(ig,p.k||'',p.w,p.d);
     el('rect',{x:p.x,y:p.y,width:w,height:h,rx:4,class:'tint'},g);
     const fs=Math.max(9,Math.min(15,w/9));
     const t=el('text',{x:p.x+5,y:p.y+fs+3,'font-size':fs},g);t.textContent=p.n.slice(0,Math.max(4,Math.floor(w/(fs*0.55))));
@@ -236,7 +270,7 @@ document.addEventListener('keydown',ev=>{if(/INPUT|SELECT|TEXTAREA/.test(ev.targ
   if(ev.key==='r'||ev.key==='R'){p.rot=p.rot?0:1;render()}
   else if(ev.key==='Delete'||ev.key==='Backspace'){pieces.splice(selPiece,1);selPiece=-1;render();ev.preventDefault()}
   else if(ev.key.startsWith('Arrow')){const s=ev.shiftKey?1:5;if(ev.key==='ArrowLeft')p.x-=s;if(ev.key==='ArrowRight')p.x+=s;if(ev.key==='ArrowUp')p.y-=s;if(ev.key==='ArrowDown')p.y+=s;render();ev.preventDefault()}});
-function addPiece(ci,x,y){const c=curList[ci];if(!c)return;const p={n:c.n,s:c.s,p:c.p,u:c.u,m:c.m,w:c.w,d:c.d,src:c.src,rug:c.rug,rot:0,x:0,y:0};
+function addPiece(ci,x,y){const c=curList[ci];if(!c)return;const p={n:c.n,s:c.s,p:c.p,u:c.u,m:c.m,k:c.k,w:c.w,d:c.d,src:c.src,rug:c.rug,rot:0,x:0,y:0};
   if(x===undefined){let ri=selRoom>=0?selRoom:0;const r=rooms[ri]||{x:0,y:0,w:400,h:400};x=r.x+r.w/2;y=r.y+r.h/2}
   p.x=snap(x-p.w/2);p.y=snap(y-p.d/2);pieces.push(p);selPiece=pieces.length-1;selRoom=-1;render()}
 svgEl.addEventListener('dragover',ev=>ev.preventDefault());
