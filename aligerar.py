@@ -14,7 +14,7 @@ from urllib.parse import quote
 MARK = "<!-- aligerado -->"
 
 CSS = """
-details.cat{scroll-margin-top:200px;border-bottom:2px solid #222;margin-top:20px;font-size:inherit;color:inherit}
+details.cat{overflow-anchor:none;scroll-margin-top:200px;border-bottom:2px solid #222;margin-top:20px;font-size:inherit;color:inherit}
 details.cat>summary{cursor:pointer;padding:10px 0;font-size:22px;font-weight:700}
 details.cat>summary small{font-size:13px;font-weight:400}
 .tw th:not(:empty){cursor:pointer}th[aria-sort]{color:#1565c0}th[aria-sort=descending]::after{content:" ↓"}th[aria-sort=ascending]::after{content:" ↑"}
@@ -36,16 +36,21 @@ function fillCat(d){
   if(only)f.querySelectorAll('input.pk').forEach(c=>{if(!picks.has(c.dataset.id))c.closest('tr').remove()});
   box.append(f);sortAll();
 }
-function fillCats(){const picks=S.picks();sortAll();cats.forEach(d=>{fillCat(d);
+function countCats(){const picks=S.picks();cats.forEach(d=>{
   const n=d._ids.filter(i=>picks.has(i)).length;
   d.querySelector('.catn').textContent=d._ids.length+' productos'+(n?' · '+n+(n>1?' marcados':' marcado'):'')})}
+function fillCats(){sortAll();cats.forEach(fillCat);countCats()}
+// al marcar o desmarcar, el contador del título se pone al día (después de que la casilla se guarde)
+document.addEventListener('change',ev=>{if(ev.target.classList&&ev.target.classList.contains('pk'))setTimeout(countCats,0)});
+document.addEventListener('click',ev=>{if(ev.target.id==='bNone')setTimeout(countCats,0)});
 function toCat(d){d.style.scrollMarginTop=document.querySelector('.bar').offsetHeight+8+'px';d.scrollIntoView()}
 function goHash(){const h=location.hash.slice(1),d=h&&cats.find(x=>x.id===h);
   if(d){d.open=true;fillCats();paint();toCat(d)}}
-cats.forEach(d=>d.addEventListener('toggle',()=>{
-  if(d.open&&!document.body.classList.contains('only'))cats.forEach(o=>{if(o!==d&&o.open){o.open=false;fillCat(o);
-    if(d.getBoundingClientRect().top<document.querySelector('.bar').offsetHeight)toCat(d)}});
-  fillCats();paint()}));
+cats.forEach(d=>d.addEventListener('toggle',()=>{let closed=false;
+  if(d.open&&!document.body.classList.contains('only'))cats.forEach(o=>{if(o!==d&&o.open){o.open=false;fillCat(o);closed=true}});
+  fillCats();paint();
+  // si se cerró otra categoría la página se movió: con la lista ya puesta, dejar el título a la vista
+  if(closed){const y=d.getBoundingClientRect().top;if(y<document.querySelector('.bar').offsetHeight||y>innerHeight-60)toCat(d)}}));
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');
   if(a&&cats.some(d=>'#'+d.id===a.getAttribute('href'))){ev.preventDefault();history.replaceState(null,'',a.getAttribute('href'));goHash()}});
 window.addEventListener('hashchange',goHash);
