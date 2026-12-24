@@ -82,15 +82,23 @@ def swap(s, old, new):
     return s.replace(old, new)
 
 
+VACIAS = set("de del la el los las en con para y o a por un una the with and for".split())
+GENERICAS = set("""silla sillas auto nido convertible todo toda uno coche paseo cama europea colchon colchón mesa sofa sofá
+comedor juego set pack refrigerador lavadora secadora lavavajillas cocina escritorio cómoda comoda velador librero
+rack bebé bebe niño niña base color plazas cuerpos""".split())
+
+
 def busqueda(nombre):
-    """Marca y modelo: las primeras 5 palabras, sin repetidas, paréntesis ni signos."""
+    """Palabras que distinguen al producto (marca y modelo) y, si caben, qué es. Máximo 5, en su orden."""
     t = re.sub(r"\([^)]*\)", " ", html.unescape(re.sub(r"<[^>]+>", " ", nombre)))
     vistas, out = set(), []
     for w in re.findall(r"[\w.+-]*\w", t):
-        if w.lower() not in vistas:
+        if w.lower() not in vistas and w.lower() not in VACIAS:
             vistas.add(w.lower())
             out.append(w)
-    return " ".join(out[:5])
+    propias = [w for w in out if w.lower() not in GENERICAS][:4]
+    genericas = [w for w in out if w.lower() in GENERICAS][:5 - len(propias)]
+    return " ".join(w for w in out if w in propias or w in genericas)
 
 
 def links_knasta(s):
