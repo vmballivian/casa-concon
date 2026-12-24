@@ -15,13 +15,14 @@ details.addbox{border:1px solid #ccd;border-radius:8px;padding:10px 14px;margin:
 details.cat{scroll-margin-top:200px;border-bottom:2px solid #222;margin-top:20px;font-size:inherit;color:inherit}
 details.cat>summary{cursor:pointer;padding:10px 0;font-size:22px;font-weight:700}
 details.cat>summary small{font-size:13px;font-weight:400}
+.tw th:not(:empty){cursor:pointer}th[aria-sort]{color:#1565c0}th[aria-sort=descending]::after{content:" ↓"}th[aria-sort=ascending]::after{content:" ↑"}
 </style></head><body>
 <h1>Casa Concon: productos y precios</h1>
 <div class=note><p>Precios de Falabella leídos el 24-12-2026; Knasta leído el mismo día. 413 productos de Falabella (267 encontrados en Knasta) y 384 de otras tiendas.</p>
 <p><b>Cómo elegir:</b> marca la casilla de los productos que te interesan. La selección es compartida: lo que marca uno lo ve el otro a los pocos segundos. Los marcados son los únicos que aparecen en el <a href="plano.html">plano</a> para arrastrarlos.</p>
 <p><b>Mínimo en Knasta</b> = el "mejor precio" que Knasta muestra para ese mismo producto de Falabella, con su fecha. <b>Hoy contra el mínimo</b> = el precio más bajo que se puede pagar hoy (el CMR si existe) contra ese mínimo: <span class=ok>verde</span> igual o menor (25), <span class=mid>ámbar</span> hasta 5% más caro (23), <span class=bad>rojo</span> más de 5% más caro (208). El dato leído no dice qué tan atrás mira Knasta; el link "Knasta" abre el gráfico completo. El precio "normal" tachado es la referencia de la propia tienda y puede estar inflado.</p>
 <p>Por cada ítem de Falabella se muestran hasta 6 productos con nota 4,3 o más y al menos 10 opiniones, ordenados por cantidad de opiniones. Es un filtro, no un ranking de calidad. Las filas amarillas no pasaron el filtro.</p></div>
-<div class=bar><a class=go href="plano.html">Ir al plano</a><span>Seleccionados: <b id=npk>0</b></span><button id=bOnly>Ver solo seleccionados</button><button id=bNone>Desmarcar todo</button><span id=sync></span><span id=msg class=ok></span><span style="flex-basis:100%"><a href='#propios'>Agregados por ustedes</a> · <a href='#Sleep'>Dormitorio</a> · <a href='#Appliances'>Electrodomésticos</a> · <a href='#Furniture'>Muebles</a> · <a href='#Baby'>Bebé</a> · <a href='#Kitchen'>Cocina</a> · <a href='#Home'>Hogar</a> · <a href='#more'>Más (otras tiendas)</a></span></div>
+<div class=bar><a class=go href="plano.html">Ir al plano</a><span>Seleccionados: <b id=npk>0</b></span><button id=bOnly>Ver solo seleccionados</button><button id=bKn>% Knasta ↕</button><button id=bNone>Desmarcar todo</button><span id=sync></span><span id=msg class=ok></span><span style="flex-basis:100%"><a href='#propios'>Agregados por ustedes</a> · <a href='#Sleep'>Dormitorio</a> · <a href='#Appliances'>Electrodomésticos</a> · <a href='#Furniture'>Muebles</a> · <a href='#Baby'>Bebé</a> · <a href='#Kitchen'>Cocina</a> · <a href='#Home'>Hogar</a> · <a href='#more'>Más (otras tiendas)</a></span></div>
 <h2 id="propios">Agregados por ustedes</h2>
 <p class=sub>Productos que tú o Fiorenza suman al inventario. Los ven los dos al instante. El cruce con Knasta de estos productos lo hace la revisión automática diaria.</p>
 <div id=addedBox></div>
@@ -64,6 +65,7 @@ function paint(){const picks=S.picks();
   document.querySelectorAll('.tw').forEach(t=>{const none=!t.querySelector('tr.picked');t.classList.toggle('nopick',none);const h=t.previousElementSibling;if(h&&/H3|H4/.test(h.tagName))h.classList.toggle('nopick',none)})}
 function refresh(){renderAdded();fillCats();paint()}
 // ---- categorías bajo demanda: sin abrir, sus filas y fotos no existen en la página ----
+let sortBy=null;
 const cats=[...document.querySelectorAll('details.cat')];
 cats.forEach(d=>{const t=d.querySelector('template');d._tpl=t;t.remove();
   d._ids=[...new Set([...t.content.querySelectorAll('input.pk')].map(c=>c.dataset.id))]});
@@ -75,9 +77,9 @@ function fillCat(d){
   box.replaceChildren();if(!mode)return;
   const f=d._tpl.content.cloneNode(true);
   if(only)f.querySelectorAll('input.pk').forEach(c=>{if(!picks.has(c.dataset.id))c.closest('tr').remove()});
-  box.append(f);
+  box.append(f);sortAll();
 }
-function fillCats(){const picks=S.picks();cats.forEach(d=>{fillCat(d);
+function fillCats(){const picks=S.picks();sortAll();cats.forEach(d=>{fillCat(d);
   const n=d._ids.filter(i=>picks.has(i)).length;
   d.querySelector('.catn').textContent=d._ids.length+' productos'+(n?' · '+n+(n>1?' marcados':' marcado'):'')})}
 function goHash(){const h=location.hash.slice(1),d=h&&cats.find(x=>x.id===h);
@@ -89,6 +91,30 @@ cats.forEach(d=>d.addEventListener('toggle',()=>{
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');
   if(a&&cats.some(d=>'#'+d.id===a.getAttribute('href'))){ev.preventDefault();history.replaceState(null,'',a.getAttribute('href'));goHash()}});
 window.addEventListener('hashchange',goHash);
+// ---- ordenar por columna: se toca el título; mayor a menor, menor a mayor, orden original ----
+const KN='Hoy contra el mínimo';
+function cellVal(td){ // número si la celda trae precio, % o nota; si no, texto; vacío o "no está" va al final
+  let t='',m;if(td){const c=td.cloneNode(true);c.querySelectorAll('details').forEach(x=>x.remove());t=c.textContent.trim()}
+  if(m=t.match(/^\$\s*([\d.]+)/))return +m[1].replace(/\./g,'');
+  if(m=t.match(/^([+-]?\d+)\s*%/))return +m[1];
+  if(m=t.match(/^\d+(\.\d+)?(?=\s*(\(|\/|$))/))return +m[0];
+  return !t||/^(no está|buscar en Knasta|sin revisar)/i.test(t)?null:t.toLowerCase();
+}
+function sortAll(){document.querySelectorAll('.tw table').forEach(t=>{
+  const ths=[...t.querySelectorAll('thead th')],ix=sortBy?ths.findIndex(h=>h.textContent.trim()===sortBy.col):-1;
+  const key=ix<0?'':sortBy.col+sortBy.dir;if((t._sort||'')===key)return;t._sort=key;
+  ths.forEach((h,i)=>{if(i===ix)h.setAttribute('aria-sort',sortBy.dir<0?'descending':'ascending');else h.removeAttribute('aria-sort')});
+  const b=t.tBodies[0],rows=[...b.rows];rows.forEach((r,i)=>{if(r._o===undefined)r._o=i});
+  const v=new Map(rows.map(r=>[r,ix<0?null:cellVal(r.cells[ix])]));
+  rows.sort((x,y)=>{const a=v.get(x),c=v.get(y);
+    if(a===null||c===null)return (a===null)-(c===null)||x._o-y._o;
+    return sortBy.dir*(typeof a==='number'&&typeof c==='number'?a-c:String(a).localeCompare(String(c),'es'))||x._o-y._o});
+  b.append(...rows)});
+  const k=document.getElementById('bKn'),on=sortBy&&sortBy.col===KN;k.classList.toggle('on',!!on);k.textContent='% Knasta'+(on?(sortBy.dir<0?' ↓':' ↑'):' ↕')}
+function setSort(col,first){sortBy=!sortBy||sortBy.col!==col?{col:col,dir:first}:sortBy.dir===first?{col:col,dir:-first}:null;sortAll()}
+document.getElementById('bKn').onclick=()=>setSort(KN,-1);
+document.addEventListener('click',ev=>{const h=ev.target.closest('.tw th');if(!h)return;const col=h.textContent.trim();if(!col)return;
+  const i=h.cellIndex,num=[...h.closest('table').tBodies[0].rows].some(r=>typeof cellVal(r.cells[i])==='number');setSort(col,num?-1:1)});
 
 document.addEventListener('change',ev=>{const c=ev.target;if(!c.classList||!c.classList.contains('pk'))return;S.setPick(c.dataset.id,c.checked);paint()});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]');if(b&&confirm('¿Quitar este producto del inventario compartido?')){S.removeAdded(b.dataset.rm);refresh()}});
