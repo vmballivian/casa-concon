@@ -6,8 +6,10 @@ Uso, después de generar index.html y antes del commit:
     python3 aligerar.py [ruta/index.html]
 Si la página ya está aligerada, no hace nada.
 """
+import html
 import re
 import sys
+from urllib.parse import quote
 
 MARK = "<!-- aligerado -->"
 
@@ -37,11 +39,12 @@ function fillCat(d){
 function fillCats(){const picks=S.picks();sortAll();cats.forEach(d=>{fillCat(d);
   const n=d._ids.filter(i=>picks.has(i)).length;
   d.querySelector('.catn').textContent=d._ids.length+' productos'+(n?' · '+n+(n>1?' marcados':' marcado'):'')})}
+function toCat(d){d.style.scrollMarginTop=document.querySelector('.bar').offsetHeight+8+'px';d.scrollIntoView()}
 function goHash(){const h=location.hash.slice(1),d=h&&cats.find(x=>x.id===h);
-  if(d){d.open=true;fillCats();paint();d.scrollIntoView()}}
+  if(d){d.open=true;fillCats();paint();toCat(d)}}
 cats.forEach(d=>d.addEventListener('toggle',()=>{
   if(d.open&&!document.body.classList.contains('only'))cats.forEach(o=>{if(o!==d&&o.open){o.open=false;fillCat(o);
-    if(d.getBoundingClientRect().top<0)d.scrollIntoView()}});
+    if(d.getBoundingClientRect().top<document.querySelector('.bar').offsetHeight)toCat(d)}});
   fillCats();paint()}));
 document.addEventListener('click',ev=>{const a=ev.target.closest('a[href^="#"]');
   if(a&&cats.some(d=>'#'+d.id===a.getAttribute('href'))){ev.preventDefault();history.replaceState(null,'',a.getAttribute('href'));goHash()}});
@@ -79,6 +82,36 @@ def swap(s, old, new):
     return s.replace(old, new)
 
 
+def busqueda(nombre):
+    """Marca y modelo: las primeras 5 palabras, sin repetidas, paréntesis ni signos."""
+    t = re.sub(r"\([^)]*\)", " ", html.unescape(re.sub(r"<[^>]+>", " ", nombre)))
+    vistas, out = set(), []
+    for w in re.findall(r"[\w.+-]*\w", t):
+        if w.lower() not in vistas:
+            vistas.add(w.lower())
+            out.append(w)
+    return " ".join(out[:5])
+
+
+def links_knasta(s):
+    """En las tablas de otras tiendas, agrega "buscar en Knasta" bajo el nombre del producto."""
+    def fila(m):
+        f = m[0]
+        if "knasta.cl" in f:
+            return f
+        celdas = re.findall(r"<td[^>]*>.*?</td>", f, re.S)
+        if len(celdas) < 3:
+            return f
+        a = re.search(r"<a [^>]*>(.*?)</a>", celdas[2], re.S)
+        q = busqueda(a[1] if a else celdas[2].split("<br>")[0])
+        if not q:
+            return f
+        link = f"<br><a class='s2' href='https://knasta.cl/results?q={quote(q)}' target='_blank'>buscar en Knasta</a></td>"
+        return f.replace(celdas[2], celdas[2][:-5] + link, 1)
+    return re.sub(r"<table class='o'>.*?</table>",
+                  lambda t: re.sub(r"<tr(?: [^>]*)?>.*?</tr>", fila, t[0], flags=re.S), s, flags=re.S)
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "index.html"
     with open(path, encoding="utf-8") as f:
@@ -90,6 +123,9 @@ def main():
     heads = list(re.finditer(r"<h2 id='([^']+)'>(.*?)</h2>", s[:end]))
     if end < 0 or not heads:
         sys.exit("aligerar: index.html cambió de formato, no lo toqué.")
+    s = links_knasta(s[:end]) + s[end:]
+    end = s.find('<script src="sync.js">')
+    heads = list(re.finditer(r"<h2 id='([^']+)'>(.*?)</h2>", s[:end]))
     out = [s[:heads[0].start()], MARK]
     for i, h in enumerate(heads):
         stop = heads[i + 1].start() if i + 1 < len(heads) else end
